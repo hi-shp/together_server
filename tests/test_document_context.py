@@ -67,7 +67,7 @@ class DocumentContextTests(unittest.TestCase):
         self.assertIn('bwid=2',docs.call_args.args[2])
 
     def test_unread_addendum_or_incomplete_scan_is_not_presented_as_complete_evidence(self):
-        for extra in ({'url':'https://www.pusan.ac.kr/local.pdf','name':'학과별 추가조건.pdf'}, None):
+        for extra in ({'url':'https://www.pusan.ac.kr/local.zip','name':'학과별 추가조건.zip'}, None):
             with self.subTest(extra=extra), tempfile.TemporaryDirectory() as root:
                 meta={'attachment_links':[{'url':'https://www.pusan.ac.kr/a.hwp','name':'공통.hwp'}]}
                 if extra:meta['attachment_links'].append(extra)
@@ -75,6 +75,37 @@ class DocumentContextTests(unittest.TestCase):
                 with patch('together.notices.intelligence.document_context._documents') as documents:
                     self.assertEqual(decision_body(self.title,'','new',root,meta),'')
                 documents.assert_not_called()
+
+    def pdf(self, texts, password=None):
+        from pypdf import PdfWriter
+        from pypdf.generic import DictionaryObject, NameObject, DecodedStreamObject
+        writer=PdfWriter()
+        for text in texts:
+            page=writer.add_blank_page(width=612,height=792)
+            font=DictionaryObject({NameObject('/Type'):NameObject('/Font'),NameObject('/Subtype'):NameObject('/Type1'),NameObject('/BaseFont'):NameObject('/Helvetica')})
+            page[NameObject('/Resources')]=DictionaryObject({NameObject('/Font'):DictionaryObject({NameObject('/F1'):font})})
+            stream=DecodedStreamObject();stream.set_data(('BT /F1 12 Tf 72 720 Td ('+text+') Tj ET').encode('ascii'))
+            page[NameObject('/Contents')]=writer._add_object(stream)
+        if password:writer.encrypt(password)
+        output=io.BytesIO();writer.write(output);return output.getvalue()
+
+    def test_pdf_reads_real_text_from_every_page(self):
+        data=self.pdf(['2026 winter English course 180 students','Registration 2026-12-01 to 2026-12-11'])
+        text=document_text(data)
+        self.assertIn('English course 180',text)
+        self.assertIn('2026-12-01 to 2026-12-11',text)
+
+    def test_encrypted_malformed_or_oversized_page_pdf_stays_unknown(self):
+        for data in (self.pdf(['private'],password='secret'),self.pdf(['']*21),b'%PDF-1.7\ninvalid'):
+            with self.subTest(size=len(data)):self.assertEqual(document_text(data),'')
+
+    def test_readable_pdf_addendum_keeps_its_distinct_department_deadline(self):
+        meta={'attachment_links':[{'url':'https://www.pusan.ac.kr/a.hwp','name':'공통.hwp'},
+                                  {'url':'https://www.pusan.ac.kr/local.pdf','name':'학과별 추가조건.pdf'}]}
+        with tempfile.TemporaryDirectory() as root,patch('together.notices.intelligence.document_context._documents',return_value=(('공통.hwp','a'*64,'공통 모집 안내 '*30),('학과별 추가조건.pdf','b'*64,'우리 학과는 학과사무실에 12월 8일까지 제출'))):
+            result=decision_body(self.title,'','new',root,meta)
+        self.assertIn('공통 모집 안내',result)
+        self.assertIn('학과사무실에 12월 8일까지 제출',result)
 
     def test_duplicate_context_recovers_both_empty_bodies_before_missing_body_guard(self):
         import sqlite3

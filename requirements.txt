@@ -10,3 +10,4 @@ openai==1.65.2
 urllib3==1.26.5
 
 olefile==0.47
+pypdf==7.0.0

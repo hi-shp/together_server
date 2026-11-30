@@ -19,6 +19,12 @@ def document_text(data):
     if not data or len(data) > MAX_MATERIAL_BYTES:
         return ''
     try:
+        if data.startswith(b'%PDF-'):
+            from pypdf import PdfReader
+            document = PdfReader(io.BytesIO(data), strict=True)
+            if document.is_encrypted or len(document.pages) > 20:
+                return ''
+            return '\n'.join(page.extract_text() or '' for page in document.pages)[:20000]
         if data[:8] == bytes.fromhex('d0cf11e0a1b11ae1'):
             import olefile
             with olefile.OleFileIO(io.BytesIO(data)) as doc:
@@ -82,7 +88,7 @@ def document_text(data):
 
 
 def _supported(name):
-    return bool(re.search(r'\.hwpx?(?:\b|$)', unquote(str(name)), re.I))
+    return bool(re.search(r'\.(?:hwpx?|pdf)(?:\b|$)', unquote(str(name)), re.I))
 
 
 def _record(base_dir, source):
