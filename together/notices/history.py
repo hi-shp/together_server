@@ -215,9 +215,13 @@ def is_recent_title_duplicate(
             evidence=duplicate_match.get() or {'title':candidate_labels[0] if candidate_labels else ''}
             proof=representative_check(evidence)
             if proof.get('status')=='recheck':
-                actual=proof['_actual_candidates']
+                from together.notices.intelligence.document_context import decision_body
+                actual=[dict(v,body_excerpt=decision_body(v['title'],v.get('body_excerpt',''),
+                            v.get('source_url',''),BASE_DIR)) for v in proof['_actual_candidates']]
+                current_body=decision_body(original_title,getattr(announcement,'content_text',''),
+                    getattr(announcement,'url',''),BASE_DIR,getattr(announcement,'metadata',{}) or {})
                 current={'title':original_title,'source_url':getattr(announcement,'url',''),
-                         'department':department,'body_excerpt':excerpt(getattr(announcement,'content_text',''))}
+                         'department':department,'body_excerpt':excerpt(current_body)}
                 def actual_context(titles):
                     previous=[next(v for v in actual if v['title']==title) for title in titles]
                     return {'new_notice':current,'recent_notices':[dict(v,body_excerpt=excerpt(v.get('body_excerpt',''))) for v in previous]}

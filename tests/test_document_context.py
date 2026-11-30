@@ -90,5 +90,28 @@ class DocumentContextTests(unittest.TestCase):
             self.assertGreater(len(result['new_notice']['body_excerpt']),80)
             self.assertGreater(len(result['recent_notices'][0]['body_excerpt']),80)
 
+    def test_actual_representative_recheck_retains_recovered_document_evidence(self):
+        from datetime import datetime
+        from together.notices import history
+        from together.operations.events import duplicate_match
+        previous = self.title.replace('겨울학기', '2026학년도 겨울학기')
+        calls = []
+        def compare(title, candidates, *, context_provider):
+            calls.append(title)
+            if len(calls) == 2:
+                context = context_provider(candidates)
+                self.assertGreater(len(context['new_notice']['body_excerpt']),80)
+                self.assertGreater(len(context['recent_notices'][0]['body_excerpt']),80)
+            duplicate_match.set({'title':candidates[0],'source_url':'https://old.pusan.ac.kr/post'})
+            return '중복'
+        with tempfile.TemporaryDirectory() as root:
+            path=Path(root)/'titles.txt';path.write_text(datetime.now().strftime('%Y-%m-%d %H:%M:%S')+'$'+previous+'\n',encoding='utf-8')
+            ann=SimpleNamespace(title=self.title,url='https://new.pusan.ac.kr/post',content_text='',metadata={})
+            representative=MagicMock(side_effect=[{'status':'recheck','_actual_candidates':[{'title':previous,'source_url':'https://old.pusan.ac.kr/post','body_excerpt':''}]},{'status':'verified','article_url':'https://dev-plato.pusan.ac.kr/mod/ubboard/article.php?id=1&bwid=2'}])
+            with patch.object(history,'BASE_DIR',Path(root)),patch.object(history,'check_title_similarity',side_effect=compare),patch.object(history,'event'),patch('together.notices.intelligence.document_context.decision_body',side_effect=lambda title,body,*args:body or '2026 겨울 영어 동일 강좌 접수 12월 1~11일 '*10):
+                result=history.is_recent_title_duplicate(self.title,str(path),announcement=ann,department='대학 공지',representative_check=representative)
+        self.assertEqual(result,'중복')
+        self.assertEqual(len(calls),2)
+
 
 if __name__ == '__main__': unittest.main()
