@@ -45,7 +45,10 @@ def excerpt(text):
 
 
 def duplicate_context(announcement, department, candidates, dates, base_dir):
+    from .document_context import decision_body
     body = getattr(announcement, "content_text", "") or ""
+    metadata = getattr(announcement, 'metadata', {}) or {}
+    body = decision_body(announcement.title, body, announcement.url, base_dir, metadata)
     path = Path(base_dir) / ".runtime/intelligence/observations.sqlite3"
     if len(body.strip()) < 80 or not path.exists():
         return None
@@ -67,12 +70,19 @@ def duplicate_context(announcement, department, candidates, dates, base_dir):
                         (stamp + timedelta(seconds=5)).isoformat(timespec="seconds"),
                     ),
                 ).fetchone()
+                old_metadata = {}
+                if row and has_metadata:
+                    try:
+                        old_metadata = json.loads(row[3] or '{}')
+                    except (ValueError,TypeError):
+                        pass
+                old_body = decision_body(title, row[2], row[0], base_dir, old_metadata) if row else ''
                 previous.append(
                     {
                         "title": title,
                         "source_url": row[0],
                         "department": row[1],
-                        "body_excerpt": excerpt(row[2]),
+                        "body_excerpt": excerpt(old_body),
                     }
                     if row
                     else {"title": title}
