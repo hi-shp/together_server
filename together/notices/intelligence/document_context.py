@@ -102,7 +102,7 @@ def _record(base_dir, source):
 
 
 @lru_cache(maxsize=32)
-def _documents(base_dir, source, article, hashes, links):
+def _documents(base_dir, source, article, hashes, links, selected_names=()):
     objects = Path(base_dir) / '.runtime/attachments/objects'
     found = []
     for name, sha in hashes:
@@ -135,6 +135,7 @@ def _documents(base_dir, source, article, hashes, links):
         from together.crawler.files import download_attachment
         from together.storage.attachments import AttachmentCache
         eligible = [(u,n) for u,n in dict.fromkeys(links) if _supported(n)
+                    and (not selected_names or n in selected_names)
                     and (urlsplit(u).hostname or '').endswith('.pusan.ac.kr')]
         if len(eligible) > 3:
             return ()
@@ -161,8 +162,10 @@ def _documents(base_dir, source, article, hashes, links):
 
 
 def decision_body(title, body, source, base_dir, metadata=None):
-    from .focus import shared_language_course
+    from .focus import shared_language_course, shared_dispatch_recruitment
     body = str(body or '')
+    if shared_dispatch_recruitment(title):
+        return _dispatch_body(body, source, base_dir, metadata)
     if len(body.strip()) >= 80 or not shared_language_course(title):
         return body
     record = _record(base_dir, source)
@@ -182,3 +185,27 @@ def decision_body(title, body, source, base_dir, metadata=None):
         event('중복', '이미지형 공지의 문서 본문 대조', console=False, source_url=source,
               evidence_documents=[{'name':n,'sha256':s,'characters':len(t)} for n,s,t in documents])
     return body + ''.join('\n첨부 문서 내용 (' + name + '):\n' + text for name, _, text in documents)
+
+
+def _dispatch_body(body, source, base_dir, metadata):
+    from .dispatch import PLAN_MARKER, plan_name, plan_excerpt
+    if PLAN_MARKER in body:
+        return body
+    record = _record(base_dir, source)
+    hashes = tuple(sorted((name, sha) for name, sha in (record or {}).get('file_hashes', {}).items()
+                          if plan_name(name)))
+    links = tuple((item['url'], item.get('name', ''))
+                  for item in (metadata or {}).get('attachment_links', [])
+                  if item.get('url') and plan_name(item.get('name', ''))
+                  and not item.get('image_excluded_from_download'))
+    names = tuple(name for name, _ in hashes) if record else tuple(name for _, name in links)
+    if not names or len(names) > 2:
+        return body
+    documents = _documents(str(base_dir), source, (record or {}).get('article_url', ''),
+                           hashes, links, names)
+    if not documents:
+        return body
+    # A matching shared plan never proves that a different local cutoff is absent.
+    return body + PLAN_MARKER + '\n'.join(
+        name + ' (SHA-256 ' + sha + '):\n' + plan_excerpt(text)
+        for name, sha, text in documents)

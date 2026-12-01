@@ -234,6 +234,12 @@ def verify_representative(service,evidence,base_dir,boards,*,current_notice=None
             # 이 유사도는 중복 확정이 아니라 대표 조회 순서에만 사용한다.
             nearby = [r for r in selected if calculate_similarity(
                 comparison_title(title), comparison_title(r['notice']['title'])) >= 0.85]
+            from .focus import shared_dispatch_recruitment
+            if nearby and shared_dispatch_recruitment(current_notice['title']):
+                # 가장 비슷한 학과 안내에 별도 마감이 있어도, 제목이 덜
+                # 비슷한 실제 공통 모집을 함께 대조한다. 모두 실제 조회한
+                # 후보일 뿐이며 이후 본문 판단 없이 중복 확정하지 않는다.
+                nearby = selected
             actual = []
             for record in nearby:
                 remote_candidate_seen = True

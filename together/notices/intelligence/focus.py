@@ -108,6 +108,14 @@ def shared_language_course(title):
     ))
 
 
+def shared_dispatch_recruitment(title):
+    """단기파견의 공통 모집도 제목만으로 학과별 조건을 합치지 않는다."""
+    value = normalize_title(title)
+    return bool(re.search(r'단기\s*파견', value)
+                and re.search(r'모집|선발|지원|참가자', value)
+                and not re.search(r'합격|선발\s*결과|발표|면접|오리엔테이션', value))
+
+
 def substitute_course_language(title):
     if not shared_language_course(title):
         return None

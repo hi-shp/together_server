@@ -11,7 +11,7 @@ from together.notices.intelligence.text import occurrence_conflict, normalize_ti
 from together.notices.intelligence.events import Notice, compare_notices
 from together.config import BASE_DIR
 from together.notices.intelligence.context import duplicate_context,excerpt
-from together.notices.intelligence.focus import exchange_focus, focus_conflict
+from together.notices.intelligence.focus import exchange_focus, focus_conflict, shared_dispatch_recruitment
 from together.operations.events import event, duplicate_review, duplicate_review_reason
 from together.operations.events import duplicate_match
 
@@ -66,6 +66,7 @@ def candidate_title_similarities(new_title, titles, mode="hybrid"):
     current_focus = exchange_focus(new_title)
     rounds = set(identity(new_title)["rounds"])
     scored = []
+    distinct_dispatch = set()
     for index, (original, value) in enumerate(zip(titles, cleaned)):
         if not value:
             continue
@@ -73,6 +74,11 @@ def candidate_title_similarities(new_title, titles, mode="hybrid"):
         # 다른 언어의 유사 제목 세 개가 같은 언어 후보를 밀어내지 않게 한다.
         if occurrence_conflict(new_title, original) or focus_conflict(new_title, original):
             continue
+        if shared_dispatch_recruitment(new_title):
+            # 공백만 다른 전달 이력 세 줄이 세 후보를 모두 차지하지 않게 한다.
+            if value in distinct_dispatch:
+                continue
+            distinct_dispatch.add(value)
         score = calculate_similarity(query, value)
         if current_ids & identifiers(original) and rounds & set(identity(original)["rounds"]):
             score += 0.35
@@ -221,10 +227,10 @@ def is_recent_title_duplicate(
                 current_body=decision_body(original_title,getattr(announcement,'content_text',''),
                     getattr(announcement,'url',''),BASE_DIR,getattr(announcement,'metadata',{}) or {})
                 current={'title':original_title,'source_url':getattr(announcement,'url',''),
-                         'department':department,'body_excerpt':excerpt(current_body)}
+                         'department':department,'body_excerpt':excerpt(current_body,original_title)}
                 def actual_context(titles):
                     previous=[next(v for v in actual if v['title']==title) for title in titles]
-                    return {'new_notice':current,'recent_notices':[dict(v,body_excerpt=excerpt(v.get('body_excerpt',''))) for v in previous]}
+                    return {'new_notice':current,'recent_notices':[dict(v,body_excerpt=excerpt(v.get('body_excerpt',''),v['title'])) for v in previous]}
                 candidate_labels=[v['title'] for v in actual]
                 result=check_title_similarity(original_title,candidate_labels,context_provider=actual_context)
                 method=duplicate_review.get() or '실제 게시 원문 후보 재검토'
@@ -292,7 +298,8 @@ def is_recent_title_duplicate(
             # 제목만으로 확정하지 않고 아래의 본문 문맥 대조를 거친다.
             continue
         result = compare_notices(current, Notice(title, date.isoformat()))
-        if result["relation"] == "same_event" and not requires_department_evidence(original_title):
+        if (result["relation"] == "same_event" and not requires_department_evidence(original_title)
+                and not shared_dispatch_recruitment(original_title)):
             if announcement is not None and '채용' in original_title:
                 body_context = duplicate_context(announcement, department, [title], {title: date}, BASE_DIR)
                 if body_context and body_context.get('recent_notices') and focus_conflict(

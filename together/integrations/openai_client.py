@@ -185,7 +185,7 @@ def answer_gpt(user_content):
 
 
 def check_title_similarity(new_title, recent_titles, *, context_provider=None):
-    from together.notices.intelligence.focus import focus_conflict, shared_language_course
+    from together.notices.intelligence.focus import focus_conflict, shared_language_course, shared_dispatch_recruitment
     from together.operations.events import duplicate_match, duplicate_review_reason
     # 대표 원문 재검토도 독립된 판단이다. 앞선 동일 판정의 근거를 남기지 않는다.
     duplicate_review.set("")
@@ -205,7 +205,7 @@ def check_title_similarity(new_title, recent_titles, *, context_provider=None):
     )
     shared_notice = lambda title: (
         shared_program(title) or shared_exchange(title) or shared_registration(title)
-        or shared_language_course(title)
+        or shared_language_course(title) or shared_dispatch_recruitment(title)
     )
     # 학과별 모집은 모델이 동일 제목을 중복으로 판단하더라도 근거 없이 누락하지 않는다.
     if requires_department_evidence(new_title):
@@ -269,9 +269,11 @@ def check_title_similarity(new_title, recent_titles, *, context_provider=None):
             final_relation = "needs_context"
             reviews.append(f"{position}번 후보: 학과별 조건을 대조할 본문 부족")
             continue
-        if shared_notice(new_title) and department_conditions_differ(context):
+        from together.notices.intelligence.dispatch import cutoff_conflict
+        if shared_notice(new_title) and (department_conditions_differ(context)
+                or (shared_dispatch_recruitment(new_title) and cutoff_conflict(context))):
             final_relation = "related_update"
-            reviews.append(f"{position}번 후보: 학과별 제출·학점 조건 추가")
+            reviews.append(f"{position}번 후보: 학과별 학생 지원·제출 마감 또는 학점 조건 추가")
             continue
         used_context = used_context or bool(context)
         request = duplicate_request(new_title, [candidate], context)

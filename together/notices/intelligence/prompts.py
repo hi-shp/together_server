@@ -123,6 +123,15 @@ def event_request(left, right):
 
 
 def duplicate_request(new_title, recent_titles, context=None):
+    from .focus import shared_dispatch_recruitment
+    dispatch_instruction = ''
+    if shared_dispatch_recruitment(new_title):
+        dispatch_instruction = '''\n단기파견 모집은 지원 대학·분야·인원·실제 접수기간·자격을 본문과 첨부 운영계획으로 대조한다.
+같은 추가모집을 전달하면서 제목에서 '추가'가 빠졌다고 별도 모집으로 하지 않는다.
+학생의 온라인/단과대 서류접수 마감과 단과대학→국제처 추천·공문/인편 서류 전달 마감을 구분한다. 뒤의 행정 전달일만 달리 강조한 것은 학생의 접수기간 변경 근거가 아니다.
+학생에게 별도로 요구한 학과의 이른 지원 마감·제출처·지원대상 변경은 related_update로 보존한다. 같은 첨부라도 이 조건을 버리지 않는다.
+학교 원문 제목·첨부는 파견인데 본문이 지도교수상담 등 다른 업무인 경우 원문 오기 가능성을 명시하고 운영계획·대상·일정의 실증 근거를 함께 검토한다. 제목만으로 같다고 하거나 다른 본문이라는 이유만으로 별도 파견을 만들어내지 않는다. 첨부 일부의 발췌는 전체 첨부 판독이 아니며 미확인 차이를 지어내지 않는다.
+문서 변환 중 삭제 전 연도·숫자가 섞이면 확정된 일정으로 단정하지 말고 현재 본문·다른 공식 운영계획과 대조한다. 모집·합격자 발표·면접·오리엔테이션·다른 프로그램은 구분한다.'''
     schema = {
         "type": "object",
         "properties": {
@@ -166,6 +175,7 @@ def duplicate_request(new_title, recent_titles, context=None):
             {
                 "role": "system",
                 "content": EVENT_SYSTEM
+                + dispatch_instruction
                 + "\n새 공지와 최대 3개 후보를 비교한다. 같은 발생 건인 후보가 있으면 그 인덱스를 반환하고, 없거나 불명확하면 -1을 쓴다.",
             },
             {

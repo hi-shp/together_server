@@ -39,8 +39,12 @@ def department_conditions_differ(context):
     return len(scopes) > 1 and any(scopes[0] != other and (scopes[0] or other) for other in scopes[1:])
 
 
-def excerpt(text):
+def excerpt(text, title=''):
     text = str(text or "")
+    from .focus import shared_dispatch_recruitment
+    if shared_dispatch_recruitment(title):
+        from .dispatch import dispatch_excerpt
+        return dispatch_excerpt(text)
     return text if len(text) <= 1800 else text[:1200] + "\n…\n" + text[-600:]
 
 
@@ -82,7 +86,7 @@ def duplicate_context(announcement, department, candidates, dates, base_dir):
                         "title": title,
                         "source_url": row[0],
                         "department": row[1],
-                        "body_excerpt": excerpt(old_body),
+                        "body_excerpt": excerpt(old_body, title),
                     }
                     if row
                     else {"title": title}
@@ -104,7 +108,7 @@ def duplicate_context(announcement, department, candidates, dates, base_dir):
             "title": getattr(announcement, "original_title", announcement.title),
             "department": department,
             "source_url": announcement.url,
-            "body_excerpt": excerpt(body),
+            "body_excerpt": excerpt(body, getattr(announcement, 'original_title', announcement.title)),
             "publication_time": metadata.get('publication_time'),
             "publication_time_is_explicit": bool(metadata.get('publication_time_is_explicit')),
         },
