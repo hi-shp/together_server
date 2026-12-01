@@ -1,5 +1,6 @@
 import json
 import importlib.util
+from dataclasses import asdict
 from datetime import datetime, timedelta
 from pathlib import Path
 import tempfile
@@ -164,6 +165,36 @@ class DispatchContextTests(unittest.TestCase):
             with patch.object(history, 'event'), patch.object(history, 'check_title_similarity', return_value='중복'):
                 with self.assertRaises(RepresentativeUnconfirmed):
                     history.is_recent_title_duplicate(self.title, str(file), representative_check=lambda _: {'status':'pending'})
+
+    def enrichment_pair(self):
+        from together.notices.intelligence.events import Notice
+        common = '12.4.(금)18:00까지 지원을 완료한 학생. '+ '동계 영어연수 4개국 5개 대학 35명 추가 모집 ' * 10
+        old = Notice(self.title, datetime.now().isoformat(), 'https://old.pusan.ac.kr/post',
+                     '기존 학과', common, ['https://old.pusan.ac.kr/plan.hwp'], True)
+        body = '우리 학과 학생은 12.3.(목)15:00까지 지원하시기 바랍니다. '+common
+        ann = SimpleNamespace(title=self.title,url=self.source,content_text=body,content_html='<p>'+body+'</p>',
+                              files=[],metadata={'attachment_links':[{'url':'https://new.pusan.ac.kr/plan.hwp'}]})
+        record = {'article_url':'https://dev-plato.pusan.ac.kr/mod/ubboard/article.php?id=1&bwid=10',
+                  'signature':'before','board':'교육/특강/프로그램','notice':asdict(old),'sources':[old.source_url],
+                  'departments':['기존 학과'],'updates':0,'file_hashes':{}}
+        return record,ann
+
+    def test_a_new_early_deadline_is_not_routed_into_common_post_enrichment(self):
+        from together.notices.intelligence.enrichment import PublishedNoticeStore
+        record,ann = self.enrichment_pair()
+        with tempfile.TemporaryDirectory() as root:
+            store = PublishedNoticeStore(root);store.put(record)
+            self.assertIsNone(store.find(ann,'다른 학과'))
+
+    def test_stale_enrichment_target_returns_first_publication_path_without_saving_or_aliasing(self):
+        from together.notices.intelligence import enrichment
+        record,ann = self.enrichment_pair()
+        with tempfile.TemporaryDirectory() as root, patch.object(enrichment,'PlatoPostEditor') as editor:
+            enrichment.PublishedNoticeStore(root).put(record)
+            editor.return_value.read.return_value={'signature':'before','files':[],'body_html':'<p>'+record['notice']['body_text']+'</p>'}
+            self.assertIsNone(enrichment.apply_enrichment(MagicMock(),record,ann,'다른 학과',root))
+            self.assertEqual(enrichment.PublishedNoticeStore(root).load()[0]['sources'],record['sources'])
+        editor.assert_not_called()
 
     def test_actual_recheck_keeps_common_representative_beside_nearer_local_deadline_notice(self):
         from together.notices.intelligence import representative

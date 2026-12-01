@@ -78,6 +78,14 @@ def adds_information(old, new):
     return bool(text_gain(old.body_text, new.body_text, old.content_profile, new.content_profile) or set(new.attachment_urls) - set(old.attachment_urls))
 
 
+def _separate_dispatch_conditions(old, new):
+    from .focus import shared_dispatch_recruitment
+    from .dispatch import cutoff_conflict
+    return bool(shared_dispatch_recruitment(old.title) and shared_dispatch_recruitment(new.title)
+                and cutoff_conflict({'new_notice': {'body_excerpt': new.body_text},
+                                     'recent_notices': [{'body_excerpt': old.body_text}]}))
+
+
 def enriched_subject(current, title, board):
     title = display_title(clean_display_title(title))
     if current.startswith("⭐"):
@@ -137,6 +145,8 @@ class PublishedNoticeStore:
             ):
                 continue
             old = Notice(**record["notice"])
+            if _separate_dispatch_conditions(old, candidate):
+                continue  # Preserve the new department notice instead of absorbing its source.
             if compare_notices(candidate, old)[
                 "relation"
             ] == "same_event" and adds_information(old, candidate):
@@ -206,6 +216,12 @@ def register_post(service, announcement, department, receipt, base_dir):
 
 
 def apply_enrichment(service, record, announcement, department, base_dir):
+    old_notice = new_notice = None
+    if announcement is not None:
+        old_notice = Notice(**record["notice"])
+        new_notice = as_notice(announcement, department)
+        if _separate_dispatch_conditions(old_notice, new_notice):
+            return None  # Normal first-publication path; no edit or source-alias write.
     editor = PlatoPostEditor(
         service, Path(base_dir) / ".runtime/intelligence/edit-backups"
     )
@@ -214,8 +230,9 @@ def apply_enrichment(service, record, announcement, department, base_dir):
         PublishedNoticeStore(base_dir).put(dict(record, disabled=True))
         print("직접 수정한 공지는 자동 보강을 생략합니다.", flush=True)
         return None
-    old_notice = Notice(**record["notice"])
-    new_notice = as_notice(announcement, department)
+    if new_notice is None:
+        old_notice = Notice(**record["notice"])
+        new_notice = as_notice(announcement, department)
     if compare_notices(old_notice, new_notice)[
         "relation"
     ] != "same_event" or not adds_information(old_notice, new_notice):
