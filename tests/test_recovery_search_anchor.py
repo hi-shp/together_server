@@ -10,7 +10,7 @@ class RecoverySearchAnchorTests(unittest.TestCase):
         response = client.get.return_value.__enter__.return_value
         response.text = '''<form id="ubboard_list_form">
           <input name="manage[]" value="2475001">
-          <a href="article.php?id=1885169&amp;bwid=2475001">실제 복사본</a></form>'''
+          <a href="article.php?id=1885169&amp;bwid=2475001">[대학공지] (2026) [11.30.(월) 마감] 융합전공 운영 사례 원고 모집 안내</a></form>'''
         board = 'https://dev-plato.pusan.ac.kr/mod/ubboard/view.php?id=1885169'
         found = _links(client, board, '⭐[대학공지] (2026) [11.30.(월) 마감] 융합전공 운영 사례 원고 모집 안내')
         query = parse_qs(urlsplit(client.get.call_args.args[0]).query)

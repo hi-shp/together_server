@@ -61,3 +61,13 @@ class RecoverySearchTests(unittest.TestCase):
         client=self.client(lambda _: self.page('100',links))
         self.assertEqual(set(_links(client,self.board,'조음 실험 참가자 모집')),{'100'})
         self.assertEqual(client.get.call_count,1)
+
+    def test_broad_keyword_hits_do_not_download_unrelated_candidate_posts(self):
+        html=self.page('100')+'<form id="other"></form>'
+        html=html.replace('</form>', '<a href="/mod/ubboard/article.php?id=1885169&amp;bwid=999">다른 프로그램 참가자 모집</a></form>',1)
+        client=self.client(lambda _:html)
+        self.assertEqual(set(_links(client,self.board,'조음 실험 참가자 모집')),{'100'})
+
+    def test_copy_title_with_only_star_policy_difference_is_kept(self):
+        client=self.client(lambda _:self.page('100'))
+        self.assertEqual(set(_links(client,self.board,'⭐조음 실험 참가자 모집')),{'100'})

@@ -22,6 +22,8 @@ def _links(client, board, subject):
     # 학교 검색은 괄호를 제거하므로 제목 전체를 넣으면 복사본을 놓칠 수 있다.
     # 검색은 실제 낱말로 하되, 아래 이동 절차의 본문·첨부 대조는 그대로 유지한다.
     from .representative import literal_search_anchor
+    from .text import normalize_title
+    expected_subject = normalize_title(subject.removeprefix('⭐').strip())
     first = board + '&' + urlencode({'keyfield': 'subject', 'keyword': literal_search_anchor(subject)})
     pending, seen, found = [first], set(), {}
     while pending:
@@ -43,7 +45,12 @@ def _links(client, board, subject):
             if parts.netloc != 'dev-plato.pusan.ac.kr':
                 continue
             if parts.path == '/mod/ubboard/article.php' and parse_qs(parts.query).get('bwid'):
-                found[parse_qs(parts.query)['bwid'][0]] = link
+                # A copy can differ only in the leading star: the later
+                # _same_relocated_material check already requires that. Reject
+                # unrelated title hits here before downloading their attachments.
+                actual_subject = normalize_title(node.get_text(' ', strip=True).removeprefix('⭐').strip())
+                if actual_subject == expected_subject:
+                    found[parse_qs(parts.query)['bwid'][0]] = link
         if not form.select('input[name="manage[]"]'):
             continue  # Confirmed empty results cannot have further matches.
         for node in soup.select('a[href]'):
