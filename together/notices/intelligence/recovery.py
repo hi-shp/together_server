@@ -32,16 +32,34 @@ def _links(client, board, subject):
         with client.get(url, timeout=(5, 30)) as response:
             response.raise_for_status()
             soup = BeautifulSoup(response.text, 'html.parser')
-        for node in soup.select('a[href]'):
+        form = soup.select_one('#ubboard_list_form')
+        if form is None:
+            raise PostEditError('Authenticated recovery search form unavailable')
+        # School headers have classes containing "page" too. Collect only the
+        # actual result form, never an unfiltered board link in that header.
+        for node in form.select('a[href]'):
             link = urljoin(url, node['href'])
             parts = urlsplit(link)
             if parts.netloc != 'dev-plato.pusan.ac.kr':
                 continue
             if parts.path == '/mod/ubboard/article.php' and parse_qs(parts.query).get('bwid'):
                 found[parse_qs(parts.query)['bwid'][0]] = link
-            elif node.find_parent(class_=re.compile(r'pag|paging')) and parts.path == '/mod/ubboard/view.php':
-                if parse_qs(parts.query).get('id') == parse_qs(urlsplit(board).query).get('id') and link not in seen:
-                    pending.append(link)
+        if not form.select('input[name="manage[]"]'):
+            continue  # Confirmed empty results cannot have further matches.
+        for node in soup.select('a[href]'):
+            link = urljoin(url, node['href'])
+            parts = urlsplit(link)
+            query = parse_qs(parts.query)
+            if (parts.netloc == 'dev-plato.pusan.ac.kr'
+                    and parts.path == '/mod/ubboard/view.php'
+                    and node.find_parent(class_=re.compile(r'pag|paging'))
+                    and query.get('id') == parse_qs(urlsplit(board).query).get('id')
+                    and query.get('page', [''])[0].isdigit()):
+                # Keep the literal query on every numbered page, even when a
+                # school's pagination URL omits it or uses a different order.
+                page = first + '&' + urlencode({'page':int(query['page'][0])})
+                if page not in seen:
+                    pending.append(page)
     return found
 
 
