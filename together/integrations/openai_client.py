@@ -186,6 +186,7 @@ def answer_gpt(user_content):
 
 def check_title_similarity(new_title, recent_titles, *, context_provider=None):
     from together.notices.intelligence.focus import focus_conflict, shared_language_course, shared_dispatch_recruitment
+    from together.notices.intelligence.hiring import same_recommendation
     from together.operations.events import duplicate_match, duplicate_review_reason
     # 대표 원문 재검토도 독립된 판단이다. 앞선 동일 판정의 근거를 남기지 않는다.
     duplicate_review.set("")
@@ -261,6 +262,11 @@ def check_title_similarity(new_title, recent_titles, *, context_provider=None):
                 detail = '공식 기관이 기재한 채용 공고일이 서로 달라 별도 모집 회차로 보존' if body_conflict == 'hiring_official_issue_date_conflict' else '같은 기관이어도 명시된 채용 직무가 서로 달라 각각의 첫 공지로 보존' if body_conflict == 'hiring_position_conflict' else '대상 대학·학기·회차가 달라 별도 공지로 보존'
                 reviews.append(f'{position}번 후보: {detail}')
                 continue
+            if same_recommendation(context):
+                duplicate_match.set({'title':candidate, 'source_url':context['recent_notices'][0].get('source_url', '')})
+                duplicate_review_reason.set('같은 기업의 같은 연장 단계이며 기업소개·직무·근무조건·지원자격·제출기한·유의사항 전체가 일치; 전달 인사말과 첨부 목록만 제외해 대조')
+                duplicate_review.set('추천채용 본문 전체 일치·동일 행사')
+                return '중복'
         if shared_notice(new_title) and (
             not context
             or len(context.get("new_notice", {}).get("body_excerpt", "").strip()) < 80

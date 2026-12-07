@@ -12,6 +12,7 @@ from together.notices.intelligence.events import Notice, compare_notices
 from together.config import BASE_DIR
 from together.notices.intelligence.context import duplicate_context,excerpt
 from together.notices.intelligence.focus import exchange_focus, focus_conflict, shared_dispatch_recruitment
+from together.notices.intelligence.hiring import recommendation_title
 from together.operations.events import event, duplicate_review, duplicate_review_reason
 from together.operations.events import duplicate_match
 
@@ -64,9 +65,11 @@ def candidate_title_similarities(new_title, titles, mode="hybrid"):
     identifiers = lambda text: {x.casefold() for x in re.findall(r"[A-Za-z][A-Za-z0-9]{2,}", text)} - generic
     current_ids = identifiers(new_title)
     current_focus = exchange_focus(new_title)
+    current_hiring = recommendation_title(new_title)
     rounds = set(identity(new_title)["rounds"])
     scored = []
     distinct_dispatch = set()
+    distinct_hiring = set()
     for index, (original, value) in enumerate(zip(titles, cleaned)):
         if not value:
             continue
@@ -79,7 +82,19 @@ def candidate_title_similarities(new_title, titles, mode="hybrid"):
             if value in distinct_dispatch:
                 continue
             distinct_dispatch.add(value)
+        previous_hiring = recommendation_title(original)
+        if current_hiring and previous_hiring:
+            # 기관 머리말·띄어쓰기만 다른 최초 모집 이력이 세 자리를
+            # 채워 같은 기업의 실제 연장 안내를 밀어내지 않게 한다.
+            key = previous_hiring['alias_key']
+            if key in distinct_hiring:
+                continue
+            distinct_hiring.add(key)
         score = calculate_similarity(query, value)
+        if current_hiring and previous_hiring and current_hiring['employer'] == previous_hiring['employer']:
+            score += 0.4
+            if current_hiring['extended'] == previous_hiring['extended']:
+                score += 0.4
         if current_ids & identifiers(original) and rounds & set(identity(original)["rounds"]):
             score += 0.35
         previous_focus = exchange_focus(original)
@@ -299,7 +314,8 @@ def is_recent_title_duplicate(
             continue
         result = compare_notices(current, Notice(title, date.isoformat()))
         if (result["relation"] == "same_event" and not requires_department_evidence(original_title)
-                and not shared_dispatch_recruitment(original_title)):
+                and not shared_dispatch_recruitment(original_title)
+                and not recommendation_title(original_title)):
             if announcement is not None and '채용' in original_title:
                 body_context = duplicate_context(announcement, department, [title], {title: date}, BASE_DIR)
                 if body_context and body_context.get('recent_notices') and focus_conflict(
