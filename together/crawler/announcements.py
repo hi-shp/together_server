@@ -111,6 +111,15 @@ def get_anns_url(announcementPage, n, prefetched=None):
         _board_deadline.reset(token)
 
 
+def _school_unavailable_page(soup):
+    text = soup.get_text(" ", strip=True)
+    closed = ("메뉴이(가) 존재 하지 않습니다", "사용중지된 싱글 모듈입니다", "중지된 사이트입니다.")
+    return any(message in text for message in closed) or bool(
+        soup.title and soup.title.get_text(strip=True) == "알림메세지"
+        and "사이트이(가) 존재 하지 않습니다" in text
+    )
+
+
 def _collect_anns_url(announcementPage, n, prefetched=None):
     from together.crawler.onestop import menu_for, collect
     if menu_for(announcementPage.page_url):
@@ -130,11 +139,10 @@ def _collect_anns_url(announcementPage, n, prefetched=None):
         from together.crawler.article_id_boards import configured_board, entries
         card_scope = configured_board(announcementPage.page_url)
         valid_card = card_scope and entries(soup, response.url, card_scope) is not None
-        closed = ("메뉴이(가) 존재 하지 않습니다", "사용중지된 싱글 모듈입니다", "중지된 사이트입니다.")
         if (
             soup.find("tbody") is None
             and not valid_card
-            and not any(message in soup.get_text(" ", strip=True) for message in closed)
+            and not _school_unavailable_page(soup)
         ):
             event("수집", "목록 형식 재확인", source_url=announcementPage.page_url, console=False)
             response = _get_board_response(announcementPage.page_url)
@@ -142,7 +150,7 @@ def _collect_anns_url(announcementPage, n, prefetched=None):
             if (
                 soup.find('tbody') is None
                 and not (card_scope and entries(soup, response.url, card_scope) is not None)
-                and not any(message in soup.get_text(' ', strip=True) for message in closed)
+                and not _school_unavailable_page(soup)
             ):
                 from together.crawler.response_evidence import preserve_missing_list
                 try:
@@ -151,7 +159,7 @@ def _collect_anns_url(announcementPage, n, prefetched=None):
                     event('수집', '목록 응답 증거 저장 실패', error=type(exc).__name__, source_url=announcementPage.page_url, console=False)
                 response = _get_board_response(announcementPage.page_url, isolated=True)
                 soup = BeautifulSoup(response.text, 'html.parser')
-                if soup.find('tbody') is None and not any(message in soup.get_text(' ', strip=True) for message in closed):
+                if soup.find('tbody') is None and not _school_unavailable_page(soup):
                     from together.crawler.list_recovery import recover_list
                     recovered = recover_list(announcementPage.page_url, soup, _get_board_response)
                     if recovered:
@@ -172,7 +180,7 @@ def _collect_anns_url(announcementPage, n, prefetched=None):
         )
         return [], announcementPage.number
 
-    if not is_university and soup.find("tbody") is None and any(message in soup.get_text(" ", strip=True) for message in closed):
+    if not is_university and soup.find("tbody") is None and _school_unavailable_page(soup):
         record_board_result(None)
         event("수집", f"{n}. {getattr(announcementPage, 'display_name', announcementPage.department)} {announcementPage.number} | 학교 사이트에서 운영 중단: {announcementPage.page_url}", plain=True, outcome="source_unavailable", source_url=announcementPage.page_url)
         return [], announcementPage.number
