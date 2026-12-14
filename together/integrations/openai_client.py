@@ -187,6 +187,7 @@ def answer_gpt(user_content):
 def check_title_similarity(new_title, recent_titles, *, context_provider=None):
     from together.notices.intelligence.focus import focus_conflict, shared_language_course, shared_dispatch_recruitment
     from together.notices.intelligence.hiring import same_recommendation
+    from together.notices.intelligence.faculty_lecture import same_faculty_lecture, is_faculty_lecture
     from together.operations.events import duplicate_match, duplicate_review_reason
     # 대표 원문 재검토도 독립된 판단이다. 앞선 동일 판정의 근거를 남기지 않는다.
     duplicate_review.set("")
@@ -267,6 +268,17 @@ def check_title_similarity(new_title, recent_titles, *, context_provider=None):
                 duplicate_review_reason.set('같은 기업의 같은 연장 단계이며 기업소개·직무·근무조건·지원자격·제출기한·유의사항 전체가 일치; 전달 인사말과 첨부 목록만 제외해 대조')
                 duplicate_review.set('추천채용 본문 전체 일치·동일 행사')
                 return '중복'
+            if same_faculty_lecture(context):
+                duplicate_match.set({'title':candidate, 'source_url':context['recent_notices'][0].get('source_url', '')})
+                duplicate_review_reason.set('같은 전임교원 공개강의이며 참관 안내 본문 전체가 일치; 초빙분야·개최 일시·장소·참관 조건을 포함한 실제 원문으로 대조')
+                duplicate_review.set('전임교원 공개강의 본문 전체 일치·동일 행사')
+                return '중복'
+        if is_faculty_lecture(new_title) and (not context or not context.get('recent_notices')
+                or len(context.get('new_notice',{}).get('body_excerpt','').strip()) < 160
+                or len(context['recent_notices'][0].get('body_excerpt','').strip()) < 160):
+            final_relation = 'needs_context'
+            reviews.append(f'{position}번 후보: 제목만 같은 다른 전공 공개강의의 첫 공지를 보호하기 위해 실제 본문 확인 필요')
+            continue
         if shared_notice(new_title) and (
             not context
             or len(context.get("new_notice", {}).get("body_excerpt", "").strip()) < 80

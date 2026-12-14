@@ -13,6 +13,7 @@ from together.config import BASE_DIR
 from together.notices.intelligence.context import duplicate_context,excerpt
 from together.notices.intelligence.focus import exchange_focus, focus_conflict, shared_dispatch_recruitment
 from together.notices.intelligence.hiring import recommendation_title
+from together.notices.intelligence.faculty_lecture import is_faculty_lecture, identical_body_entries
 from together.operations.events import event, duplicate_review, duplicate_review_reason
 from together.operations.events import duplicate_match
 
@@ -305,6 +306,11 @@ def is_recent_title_duplicate(
     for date, title in recent_entries:
         originals[comparison_title(title, mode)].append((date, title))
     candidates = [originals[cleaned].popleft() for _, cleaned in title_similarities[:3]]
+    if announcement is not None and is_faculty_lecture(original_title):
+        preferred = identical_body_entries(announcement, recent_entries, BASE_DIR)
+        if preferred:
+            labels = {title for _, title in preferred}
+            candidates = (preferred + [(date,title) for date,title in candidates if title not in labels])[:3]
     candidate_labels = [title for _, title in candidates]
     current = Notice(original_title, datetime.now().isoformat())
     for date, title in candidates:
@@ -315,7 +321,8 @@ def is_recent_title_duplicate(
         result = compare_notices(current, Notice(title, date.isoformat()))
         if (result["relation"] == "same_event" and not requires_department_evidence(original_title)
                 and not shared_dispatch_recruitment(original_title)
-                and not recommendation_title(original_title)):
+                and not recommendation_title(original_title)
+                and not is_faculty_lecture(original_title)):
             if announcement is not None and '채용' in original_title:
                 body_context = duplicate_context(announcement, department, [title], {title: date}, BASE_DIR)
                 if body_context and body_context.get('recent_notices') and focus_conflict(

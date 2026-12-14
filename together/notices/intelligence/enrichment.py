@@ -12,6 +12,7 @@ import shutil
 from bs4 import BeautifulSoup
 
 from .events import Notice, compare_notices
+from .faculty_lecture import separate_lecture_conditions
 from .enrichment_quality import profile, text_gain, compatible, body_gain
 from .post_editor import (
     PlatoPostEditor,
@@ -145,7 +146,7 @@ class PublishedNoticeStore:
             ):
                 continue
             old = Notice(**record["notice"])
-            if _separate_dispatch_conditions(old, candidate):
+            if _separate_dispatch_conditions(old, candidate) or separate_lecture_conditions(old, candidate):
                 continue  # Preserve the new department notice instead of absorbing its source.
             if compare_notices(candidate, old)[
                 "relation"
@@ -220,7 +221,7 @@ def apply_enrichment(service, record, announcement, department, base_dir):
     if announcement is not None:
         old_notice = Notice(**record["notice"])
         new_notice = as_notice(announcement, department)
-        if _separate_dispatch_conditions(old_notice, new_notice):
+        if _separate_dispatch_conditions(old_notice, new_notice) or separate_lecture_conditions(old_notice, new_notice):
             return None  # Normal first-publication path; no edit or source-alias write.
     editor = PlatoPostEditor(
         service, Path(base_dir) / ".runtime/intelligence/edit-backups"
