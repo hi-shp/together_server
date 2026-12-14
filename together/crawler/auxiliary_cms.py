@@ -30,7 +30,7 @@ def collect(page, soup, response_url, ordinal, event, record_board_result):
         identifier = query.get("board_seq", [""])[0]
         if query.get("mgr_seq", [""])[0] == manager and identifier.isdigit():
             articles[int(identifier)] = url
-    if not articles and not any(text in table.get_text(" ", strip=True) for text in ("게시물이 없습니다", "게시물이(가) 없습니다", "등록된 게시물이 없습니다")):
+    if not articles and not any(text in table.get_text(" ", strip=True) for text in ("게시물이 없습니다", "게시물이(가) 없습니다", "등록된 게시물이 없습니다", "등록된 게시글이 없습니다")):
         record_board_result(False)
         event("수집", f"{ordinal}. {getattr(page, 'display_name', page.department)} | 공지 링크를 확인할 수 없습니다; 번호 유지: {page.page_url}", level="WARN")
         return [], page.number
