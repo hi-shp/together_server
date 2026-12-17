@@ -23,7 +23,7 @@ def _links(client, board, subject):
     # 검색은 실제 낱말로 하되, 아래 이동 절차의 본문·첨부 대조는 그대로 유지한다.
     from .representative import literal_search_anchor
     from .text import normalize_title
-    expected_subject = normalize_title(subject.removeprefix('⭐').strip())
+    expected_subject = normalize_title(subject).removeprefix('⭐').strip()
     first = board + '&' + urlencode({'keyfield': 'subject', 'keyword': literal_search_anchor(subject)})
     pending, seen, found = [first], set(), {}
     while pending:
@@ -51,7 +51,7 @@ def _links(client, board, subject):
                 # Search highlighting wraps only the matched word in a span.
                 # An inserted separator would change `도우미」` into `도우미 」`
                 # and hide an already accepted copy from reconciliation.
-                actual_subject = normalize_title(node.get_text('', strip=False).removeprefix('⭐').strip())
+                actual_subject = normalize_title(node.get_text('', strip=False)).removeprefix('⭐').strip()
                 if actual_subject == expected_subject:
                     found[parse_qs(parts.query)['bwid'][0]] = link
         if not form.select('input[name="manage[]"]'):

@@ -82,3 +82,8 @@ class RecoverySearchTests(unittest.TestCase):
         for actual,expected in [('조음 실험 <span>참가자</span> 모집',{'100'}),('조음 실험 <span>참가자</span> 추가 모집',set())]:
             html=self.page('100').replace(subject,actual)
             self.assertEqual(set(_links(self.client(lambda _:html),self.board,subject)),expected)
+
+    def test_indentation_before_copied_star_does_not_hide_accepted_copy(self):
+        subject='[학생성공개발원] 글로벌 비즈니스 영어 역량강화 프로그램 서류전형 결과'
+        html=self.page('100').replace('조음 실험 참가자 모집','\n    ⭐'+subject.replace('비즈니스','<span>비즈니스</span>')+'\n')
+        self.assertEqual(set(_links(self.client(lambda _:html),self.board,'⭐'+subject)),{'100'})
