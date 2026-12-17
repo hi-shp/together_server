@@ -103,11 +103,6 @@ def _download(url, deadline):
     return b''
 
 
-def _limits():
-    import resource
-    resource.setrlimit(resource.RLIMIT_AS, (512 * 1024**2, 512 * 1024**2))
-
-
 def _prepared_image(data):
     from PIL import Image
     with Image.open(io.BytesIO(data)) as image:
@@ -175,8 +170,7 @@ def _ocr(data, base_dir, deadline):
                     image = Path(folder) / 'poster'; image.write_bytes(prepared)
                     result = subprocess.run([shutil.which('tesseract'), str(image), 'stdout', '-l', 'kor+eng', '--psm', '6'],
                                             capture_output=True, timeout=max(.1, min(2, deadline-time.monotonic())),
-                                            env={'PATH': os.environ.get('PATH', ''), 'LANG': 'C.UTF-8', 'OMP_THREAD_LIMIT': '1'},
-                                            preexec_fn=_limits if os.name == 'posix' else None)
+                                            env={'PATH': os.environ.get('PATH', ''), 'LANG': 'C.UTF-8', 'OMP_THREAD_LIMIT': '1'})
                 text = result.stdout.decode('utf-8', errors='replace').strip() if result.returncode == 0 else ''
             except subprocess.TimeoutExpired:
                 return ''

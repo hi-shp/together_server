@@ -61,6 +61,7 @@ class PosterContextTests(unittest.TestCase):
             self.assertEqual(p._ocr(b'poster',folder,p.time.monotonic()+25),self.text.strip())
             self.assertEqual(p._ocr(b'poster',folder,p.time.monotonic()+25),self.text.strip())
             self.assertEqual(run.call_count,1)
+            self.assertNotIn('preexec_fn', run.call_args.kwargs)
             self.assertEqual(list(Path(folder).rglob('poster')),[])
 
     def test_three_candidates_share_one_time_budget_and_context_cache(self):
