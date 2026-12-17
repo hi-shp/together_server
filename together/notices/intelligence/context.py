@@ -80,6 +80,12 @@ def duplicate_context(announcement, department, candidates, dates, base_dir):
                         old_metadata = json.loads(row[3] or '{}')
                     except (ValueError,TypeError):
                         pass
+                if stamp is not None:
+                    from zoneinfo import ZoneInfo
+                    cutoff = stamp + timedelta(seconds=5)
+                    if cutoff.tzinfo is None:
+                        cutoff = cutoff.replace(tzinfo=ZoneInfo('Asia/Seoul'))
+                    old_metadata['_evidence_observed_at'] = cutoff.isoformat(timespec='seconds')
                 old_body = decision_body(title, row[2], row[0], base_dir, old_metadata) if row else ''
                 previous.append(
                     {

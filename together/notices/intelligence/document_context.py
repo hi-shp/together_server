@@ -163,7 +163,9 @@ def _documents(base_dir, source, article, hashes, links, selected_names=()):
 
 def decision_body(title, body, source, base_dir, metadata=None):
     from .focus import shared_language_course, shared_dispatch_recruitment
+    from .poster_context import poster_body
     body = str(body or '')
+    body = poster_body(body, source, base_dir, metadata=metadata)
     if shared_dispatch_recruitment(title):
         return _dispatch_body(body, source, base_dir, metadata)
     if len(body.strip()) >= 80 or not shared_language_course(title):

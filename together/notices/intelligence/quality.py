@@ -17,6 +17,11 @@ _reviews = {}
 def classification_context(announcement):
     """빈 본문을 검토할 때만 원문에 보이는 파일명·그림 설명을 사용한다."""
     body = announcement.content_text or ''
+    if len(body.strip()) < 80:
+        from together.config import BASE_DIR
+        from .poster_context import poster_body
+        body = poster_body(body, getattr(announcement, 'url', ''), BASE_DIR,
+                           html=getattr(announcement, 'content_html', '') or '')
     if body.strip():
         return body
     labels = []

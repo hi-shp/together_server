@@ -274,7 +274,21 @@ def verified_activity_category(title, body):
     t = re.sub(r'\s+', '', str(title))
     b = re.sub(r'\s+', '', str(body or ''))
     category, reason = None, None
-    if re.search(r'재능이보여|전공봉사단', t) and '모집' in t and re.search(r'\d+시간이상봉사활동진행', b):
+    if (re.search(r'서류전형결과|서류심사결과', t) and '면접' in t
+            and re.search(r'면접대상[:：]?(?:1차)?서류전형합격자|서류전형합격여부|이미지원', b)
+            and not re.search(r'추가모집|신규모집|재모집', t)):
+        category, reason = '해당없음', '기존 지원자의 서류전형 결과·면접 일정이며 새 프로그램 참가 모집이 아님'
+    elif (re.search(r'(?:이용|활용)안내', t) and all(v in b for v in ('서비스', '이용대상', '주요기능', '사용방법'))
+          and not re.search(r'교육일시|강의일시|교육기간|수강신청|교육생모집|참가자모집', b)):
+        category, reason = '해당없음', '이미 제공 중인 정보 서비스의 기능·이용 방법 안내이며 교육 참가 모집이 아님'
+    elif ('현장실습' in t and '모집' in t and '현장실습제도' in b
+          and '실습지원비' in b and re.search(r'직무기술서|블라인드채용', b)):
+        category, reason = '취업 정보', '직무기술서·지원서로 선발하고 실습지원비를 지급하는 기업 현장실습 모집'
+    elif ('기업지원사업' in t and '지원대상' in b and '지식재산권' in b
+          and '컨설팅' in b and '투자유치' in b and re.search(r'교원/의료진|교원및의료진', b)
+          and not re.search(r'학생|창업팀|교육생', b)):
+        category, reason = '해당없음', '기업·교원·의료진 대상 기술·특허·투자 사업 지원이며 학생 교육 참가 모집이 아님'
+    elif re.search(r'재능이보여|전공봉사단', t) and '모집' in t and re.search(r'\d+시간이상봉사활동진행', b):
         category, reason = '봉사활동', '파견 기관에서 정해진 시간 이상 봉사를 수행하는 전공·예술 봉사단 모집'
     elif '경진대회' in t and all(v in b for v in ('코딩캠프', '딥러닝접근', '프로젝트예시')):
         category, reason = '[공모전] 공학/IT/SW', '딥러닝 모델·코드를 구현해 제출하고 평가받는 기술 경진대회'

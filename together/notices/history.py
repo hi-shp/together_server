@@ -14,6 +14,7 @@ from together.notices.intelligence.context import duplicate_context,excerpt
 from together.notices.intelligence.focus import exchange_focus, focus_conflict, shared_dispatch_recruitment
 from together.notices.intelligence.hiring import recommendation_title
 from together.notices.intelligence.faculty_lecture import is_faculty_lecture, identical_body_entries
+from together.notices.intelligence.poster_context import bounded_poster_evidence
 from together.operations.events import event, duplicate_review, duplicate_review_reason
 from together.operations.events import duplicate_match
 
@@ -158,6 +159,7 @@ def recent_title():
     return recent_titles
 
 
+@bounded_poster_evidence
 def is_recent_title_duplicate(
     new_title,
     filename="titles.txt",

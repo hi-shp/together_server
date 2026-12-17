@@ -13,7 +13,7 @@ from together.storage.fallback_reviews import FallbackReviews
 from together.storage.pending_notices import PendingNotices
 from together.operations.events import clear_notice, set_notice, event
 from .publication import known_receipt, remember_receipt
-from .post_editor import PlatoPostEditor, PostEditError, validate_article_url
+from .post_editor import PlatoPostEditor, PostEditError, validate_article_url, html_signature
 from .enrichment import PublishedNoticeStore
 
 
@@ -48,7 +48,10 @@ def _links(client, board, subject):
                 # A copy can differ only in the leading star: the later
                 # _same_relocated_material check already requires that. Reject
                 # unrelated title hits here before downloading their attachments.
-                actual_subject = normalize_title(node.get_text(' ', strip=True).removeprefix('⭐').strip())
+                # Search highlighting wraps only the matched word in a span.
+                # An inserted separator would change `도우미」` into `도우미 」`
+                # and hide an already accepted copy from reconciliation.
+                actual_subject = normalize_title(node.get_text('', strip=False).removeprefix('⭐').strip())
                 if actual_subject == expected_subject:
                     found[parse_qs(parts.query)['bwid'][0]] = link
         if not form.select('input[name="manage[]"]'):
@@ -85,16 +88,39 @@ def _delete_once(client, board, article, subject, checkpoint):
         soup = BeautifulSoup(response.text, 'html.parser')
     form = soup.select_one('#ubboard_list_form')
     if not form or not form.select_one('input[name="manage[]"][value="' + post + '"]'):
-        # 검색 결과의 해당 페이지에서 다시 폼을 읽는다. 첫 페이지로 한정하지 않는다.
-        search = board + '&' + urlencode({'keyfield': 'subject', 'keyword': subject.lstrip('⭐')})
-        with client.get(search, timeout=(5, 30)) as response:
-            form = BeautifulSoup(response.text, 'html.parser').select_one('#ubboard_list_form')
+        # Use the same literal search as copy reconciliation, and locate the
+        # exact checkbox on every result page before submitting a deletion.
+        from .representative import literal_search_anchor
+        search = board + '&' + urlencode({'keyfield': 'subject', 'keyword': literal_search_anchor(subject)})
+        pending, seen = [search], set()
+        while pending:
+            page = pending.pop(0)
+            if page in seen:
+                continue
+            seen.add(page)
+            with client.get(page, timeout=(5, 30)) as response:
+                result = BeautifulSoup(response.text, 'html.parser')
+            form = result.select_one('#ubboard_list_form')
+            if form is None:
+                raise PostEditError('Authenticated deletion search unavailable')
+            if form.select_one('input[name="manage[]"][value="' + post + '"]'):
+                break
+            for link in result.select('a[href]'):
+                parts = urlsplit(urljoin(page, link['href']))
+                query = parse_qs(parts.query)
+                if (parts.netloc == 'dev-plato.pusan.ac.kr' and parts.path == '/mod/ubboard/view.php'
+                        and query.get('id') == parse_qs(urlsplit(board).query).get('id')
+                        and link.find_parent(class_=re.compile(r'pag|paging'))
+                        and query.get('page', [''])[0].isdigit()):
+                    target = search + '&' + urlencode({'page': int(query['page'][0])})
+                    if target not in seen:
+                        pending.append(target)
     if not form or not form.select_one('input[name="manage[]"][value="' + post + '"]'):
         raise PostEditError('Deletion target not verified on school form')
     data = client._form_values(form)
     data['manage[]'], data['type'] = post, 'check_delete'
     action = urljoin(board, form.get('action'))
-    if urlsplit(action).path != '/mod/ubboard/action.php':
+    if urlsplit(action).netloc != 'dev-plato.pusan.ac.kr' or urlsplit(action).path != '/mod/ubboard/action.php':
         raise PostEditError('Unexpected deletion endpoint')
     checkpoint('delete_submitting')
     with client.post_once(action, data=data, timeout=(5, 45)) as response:
@@ -106,7 +132,7 @@ def _delete_once(client, board, article, subject, checkpoint):
 def _same_material(a, b):
     # 고정 기능이 없는 게시판(None)과 고정하지 않은 글(False)은 같은 상태다.
     # 실제 고정 글(True)은 여전히 별도로 보호한다.
-    return a['subject'] == b['subject'] and a['body_html'] == b['body_html'] and bool(a['notice']) == bool(b['notice']) and {v['name']: v['sha256'] for v in a['files']} == {v['name']: v['sha256'] for v in b['files']}
+    return a['subject'] == b['subject'] and html_signature(a['body_html']) == html_signature(b['body_html']) and bool(a['notice']) == bool(b['notice']) and {v['name']: v['sha256'] for v in a['files']} == {v['name']: v['sha256'] for v in b['files']}
 
 
 def _has_source(body_html, source):

@@ -15,6 +15,8 @@
 
 Ubuntu와 Python 3.10 이상을 기준으로 구성했습니다. Chrome과 ChromeDriver는 서로 맞는 버전을 사용합니다.
 
+본문이 포스터 이미지뿐인 공지는 승인된 기존 API로 행사·일정·대상·신청 조건을 읽고 해시별로 재사용합니다. 이미지 준비에는 Ubuntu의 `python3-pil`이 필요하며, `tesseract-ocr`, `tesseract-ocr-kor`가 있으면 짧은 로컬 인식도 시도합니다. 읽은 내용은 분류·중복 검토의 참고 본문이며 인식 실패만으로 첫 공지를 생략하지 않습니다. 이미지 파일은 첨부로 올리지 않고 임시 분석 뒤 지우며, 읽은 텍스트와 해시만 보존합니다.
+
 ```bash
 python3 -m pip install -r requirements.txt
 test -f .env || cp .env.example .env

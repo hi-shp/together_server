@@ -71,3 +71,14 @@ class RecoverySearchTests(unittest.TestCase):
     def test_copy_title_with_only_star_policy_difference_is_kept(self):
         client=self.client(lambda _:self.page('100'))
         self.assertEqual(set(_links(client,self.board,'⭐조음 실험 참가자 모집')),{'100'})
+
+    def test_highlight_span_does_not_invent_space_before_closing_quote(self):
+        subject='[한문학과] 「내 손 안의 AI 건강·복지 도우미」과정 홍보'
+        html=self.page('100').replace('조음 실험 참가자 모집',subject.replace('도우미','<span class="highlight">도우미</span>'))
+        self.assertEqual(set(_links(self.client(lambda _:html),self.board,subject)),{'100'})
+
+    def test_highlight_preserves_real_word_spaces_and_rejects_different_title(self):
+        subject='조음 실험 참가자 모집'
+        for actual,expected in [('조음 실험 <span>참가자</span> 모집',{'100'}),('조음 실험 <span>참가자</span> 추가 모집',set())]:
+            html=self.page('100').replace(subject,actual)
+            self.assertEqual(set(_links(self.client(lambda _:html),self.board,subject)),expected)
