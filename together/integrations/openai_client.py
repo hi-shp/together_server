@@ -253,6 +253,12 @@ def check_title_similarity(new_title, recent_titles, *, context_provider=None):
     for position, candidate in enumerate(candidates):
         context = context_provider([candidate]) if context_provider else None
         if context and context.get('recent_notices'):
+            from together.notices.intelligence.writing_contest import same_writing_contest
+            if same_writing_contest(context):
+                duplicate_match.set({'title': candidate, 'source_url': context['recent_notices'][0].get('source_url', '')})
+                duplicate_review_reason.set('같은 글쓰기 대회명·회차와 실제 개최 날짜·시간·강의실·학부 재학생 대상이 모두 일치')
+                duplicate_review.set('글쓰기 대회 실제 일정 대조·동일 행사')
+                return '중복'
             body_conflict = focus_conflict(
                 new_title, candidate,
                 context.get('new_notice', {}).get('body_excerpt', ''),
