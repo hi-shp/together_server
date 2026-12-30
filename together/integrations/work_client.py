@@ -145,7 +145,7 @@ class WorkClient:
                            '-c', 'model_reasoning_effort="low"', '-c', 'model_verbosity="low"',
                            '--output-schema', str(schema_path.resolve()), '--output-last-message', str(result_path.resolve()), '-']
                 process = subprocess.run(command, input=prompt, text=True, encoding='utf-8', capture_output=True,
-                                         cwd=execution, env=env, timeout=120 if self.audit else 55)
+                                         cwd=execution, env=env, timeout=120)
                 if process.returncode or not result_path.exists():
                     raise WorkUnavailable('Work session did not return a complete decision')
                 output = json.loads(result_path.read_text(encoding='utf-8'))
@@ -172,7 +172,8 @@ class WorkClient:
             if attempt:
                 with self.db() as db:
                     db.execute("UPDATE attempts SET state='unconfirmed',error=? WHERE id=?", (type(exc).__name__, attempt))
-                    db.execute("INSERT OR REPLACE INTO state VALUES ('retry_at',?)", (time.time() + 600,))
+                    delay = 30 if isinstance(exc, subprocess.TimeoutExpired) else 600
+                    db.execute("INSERT OR REPLACE INTO state VALUES ('retry_at',?)", (time.time() + delay,))
             raise
         finally:
             lock.close()

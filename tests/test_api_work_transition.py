@@ -140,7 +140,7 @@ class TransitionTests(unittest.TestCase):
         self.assertIn('forced_login_method="chatgpt"', self.command)
         self.assertIn('shell_tool', self.command)
         self.assertIn('--ignore-user-config', self.command)
-        self.assertEqual(self.kwargs['timeout'], 55)
+        self.assertEqual(self.kwargs['timeout'], 120)
         self.assertNotIn('private-test', self.kwargs['input'])
 
     def test_bad_json_keeps_unknown_attempt_and_backoff_without_cache(self):
@@ -152,6 +152,22 @@ class TransitionTests(unittest.TestCase):
         self.assertIsNone(work.cached(self.request))
         with work.db() as db:
             self.assertEqual(db.execute('SELECT state FROM attempts').fetchone()[0], 'unconfirmed')
+
+    def test_work_timeout_recovers_after_short_delay_without_caching_failure(self):
+        import subprocess
+        work = WorkClient(self.base, self.config)
+        with patch('together.integrations.work_client.time.time', return_value=1000), patch('together.integrations.work_client.subprocess.run', side_effect=subprocess.TimeoutExpired('codex', 120)) as run:
+            with self.assertRaises(subprocess.TimeoutExpired): work.decide(self.request)
+            with self.assertRaises(WorkUnavailable): work.decide(self.request)
+            self.assertEqual(run.call_count, 1)
+            self.assertIsNone(work.cached(self.request))
+            with work.db() as db:
+                self.assertEqual(db.execute("SELECT value FROM state WHERE key='retry_at'").fetchone()[0], 1030)
+                self.assertEqual(db.execute('SELECT state,error FROM attempts').fetchone(), ('unconfirmed', 'TimeoutExpired'))
+        with patch('together.integrations.work_client.time.time', return_value=1031), patch('together.integrations.work_client.subprocess.run', side_effect=self.fake_cli):
+            self.assertTrue(work.decide(self.request)['_work_remote'])
+            with work.db() as db:
+                self.assertIsNone(db.execute("SELECT value FROM state WHERE key='retry_at'").fetchone())
 
     def test_empty_batch_never_calls_work(self):
         with patch('together.integrations.work_client.subprocess.run') as run:
