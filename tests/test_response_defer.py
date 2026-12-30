@@ -2,6 +2,7 @@ import unittest
 import types
 from unittest.mock import Mock, patch
 import requests
+import urllib3
 from selenium.common.exceptions import TimeoutException
 from together.crawler import announcements, onestop, detail_recovery
 from together.operations import state
@@ -21,7 +22,7 @@ class ResponseDeferTests(unittest.TestCase):
 
     def test_authenticated_timeout_keeps_cursor_and_not_error(self):
         page=types.SimpleNamespace(page_url='https://onestop.pusan.ac.kr/page?menuCD=000000000000062',department='장학',number=10)
-        for error in (requests.Timeout(),TimeoutException()):
+        for error in (requests.Timeout(),TimeoutException(),urllib3.exceptions.ReadTimeoutError(None, '/session/test', 'Read timed out')):
             with patch.object(onestop,'client') as client, patch.object(state,'record_board_deferred') as deferred:
                 client.return_value.recent.side_effect=error
                 logged=Mock();failed=Mock()

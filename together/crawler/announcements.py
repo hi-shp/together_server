@@ -482,7 +482,7 @@ def _collect_anns_url(announcementPage, n, prefetched=None):
 
 
 def response_unavailable(exc):
-    return isinstance(exc, (requests.Timeout, requests.ConnectionError, TimeoutError)) or (
+    return isinstance(exc, (requests.Timeout, requests.ConnectionError, TimeoutError, urllib3.exceptions.TimeoutError)) or (
         isinstance(exc, requests.HTTPError)
         and getattr(getattr(exc, 'response', None), 'status_code', None) in {408, 429, 500, 502, 503, 504}
     )
