@@ -47,6 +47,11 @@ def membership(raw,clock,since,until,*,actual=None,lower=None,upper=None):
     candidates=possibilities(raw,clock)
     if not candidates:return None
     if actual is not None:
+        # An old retry may have a different request timestamp. If both the
+        # school clock alternatives and the real attempt precede this period,
+        # it cannot be an unverified delivery within the requested period.
+        if actual < since and all(t < since for t in candidates):return False
+        if actual > until and all(t > until for t in candidates):return False
         close=[t for t in candidates if abs(t-actual)<=180]
         if not close:return None
         candidates=close

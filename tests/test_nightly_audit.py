@@ -15,6 +15,21 @@ from together.operations.nightly_email_clock import dates,calibrate,membership
 
 
 class ScheduleTests(unittest.TestCase):
+    def test_out_of_period_retries_do_not_create_current_email_gaps(self):
+        raw=datetime(2026,11,5,8,tzinfo=timezone.utc).timestamp()
+        since=datetime(2026,11,23,21,tzinfo=KST).timestamp()
+        until=datetime(2026,12,30,11,tzinfo=KST).timestamp()
+        old_attempt=datetime(2026,11,4,20,tzinfo=KST).timestamp()
+        self.assertFalse(membership(raw,'kst_12h',since,until,actual=old_attempt))
+        later=datetime(2027,1,1,8,tzinfo=timezone.utc).timestamp()
+        self.assertFalse(membership(later,'kst_12h',since,until,actual=later+86400))
+
+    def test_conflicting_attempt_across_period_boundary_remains_unverified(self):
+        raw=datetime(2026,11,5,8,tzinfo=timezone.utc).timestamp()
+        since=datetime(2026,11,23,21,tzinfo=KST).timestamp()
+        until=datetime(2026,12,30,11,tzinfo=KST).timestamp()
+        self.assertIsNone(membership(raw,'kst_12h',since,until,actual=since+3600))
+
     def test_school_utc_clock_is_calibrated_from_verified_attempts(self):
         self.assertEqual(calibrate([(100000,100001),(100500,100501)]),0)
 
