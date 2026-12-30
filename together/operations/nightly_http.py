@@ -6,6 +6,11 @@ import time
 import requests
 
 
+def article_subject(node):
+    """Search highlighting splits text nodes without adding title spaces."""
+    return ' '.join(node.get_text('', strip=False).lstrip('⭐').split())
+
+
 def cached_response(directory, url, *, now=None):
     key=hashlib.sha256(url.encode()).hexdigest()
     try:

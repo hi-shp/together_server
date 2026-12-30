@@ -10,6 +10,7 @@ from together.plato.auth import http_login_session
 from together.plato.http_client import PlatoHttpClient
 from together.notices.intelligence.post_editor import validate_article_url
 from together.plato.star_cleanup import collect_old_stars
+from together.operations.nightly_http import article_subject
 receipts=json.loads((O/'receipts.json').read_text());C=json.loads((O/'context.json').read_text())
 posts=json.loads((R/'.runtime/intelligence/published-posts.json').read_text())['posts']
 def identity(url):return tuple(validate_article_url(url).values())
@@ -53,12 +54,13 @@ try:
    row['body_images']=len(body.select('img')) if body else 0
    row['body_read']=body is not None
    assert row['body_read'],'Article body unavailable'
-   row['title_verified']=expected_subject.lstrip('⭐').strip() in title.get_text(' ',strip=True).lstrip('⭐').strip()
+   actual_subject=article_subject(title)
+   row['title_verified']=' '.join(expected_subject.lstrip('⭐').split()) in actual_subject
    if not row['title_verified']:
     proof=R/'.runtime/star-cleanup'/(validate_article_url(rec['article_url'])['post_id']+'.json')
     if proof.exists():
      saved=json.loads(proof.read_text())
-     row['prior_edit_title_matches']=saved.get('verified') is True and saved.get('after',{}).get('subject','').lstrip('⭐').strip()==title.get_text(' ',strip=True).lstrip('⭐').strip()
+     row['prior_edit_title_matches']=saved.get('verified') is True and ' '.join(saved.get('after',{}).get('subject','').lstrip('⭐').split())==actual_subject
      row['title_verified']=row['prior_edit_title_matches']
    record=index.get(identity(rec['article_url']));expected=record.get('file_hashes',{}) if record else {}
    source=record['notice']['source_url'] if record else rec['source_url']

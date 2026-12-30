@@ -9,12 +9,28 @@ import unittest
 from unittest.mock import patch
 
 from together.operations.nightly import KST,activity,advance,read,run,scheduled_slot,verdict
-from together.operations.nightly_http import cached_response
+from together.operations.nightly_http import cached_response,article_subject
 from together.operations.nightly_semantic import batches,collect,compact_notice
 from together.operations.nightly_email_clock import dates,calibrate,membership
 
 
 class ScheduleTests(unittest.TestCase):
+    def test_search_highlight_keeps_bracket_adjacent_to_title(self):
+        from bs4 import BeautifulSoup
+        node=BeautifulSoup('<h3>⭐[<span>BK21</span> 대학원혁신] 선발 안내</h3>','html.parser').h3
+        self.assertEqual(article_subject(node),'[BK21 대학원혁신] 선발 안내')
+
+    def test_search_highlight_keeps_punctuation_adjacent(self):
+        from bs4 import BeautifulSoup
+        node=BeautifulSoup('<h3>「AI 건강·복지 <span>도우미</span>」 Project<span>:</span> 안내</h3>','html.parser').h3
+        self.assertEqual(article_subject(node),'「AI 건강·복지 도우미」 Project: 안내')
+
+    def test_title_spaces_and_distinct_words_remain_present(self):
+        from bs4 import BeautifulSoup
+        node=BeautifulSoup('<h3>⭐영어 <span>대체강좌</span> 모집</h3>','html.parser').h3
+        self.assertEqual(article_subject(node),'영어 대체강좌 모집')
+        self.assertNotEqual(article_subject(node),'한국어 대체강좌 모집')
+
     def test_out_of_period_retries_do_not_create_current_email_gaps(self):
         raw=datetime(2026,11,5,8,tzinfo=timezone.utc).timestamp()
         since=datetime(2026,11,23,21,tzinfo=KST).timestamp()
