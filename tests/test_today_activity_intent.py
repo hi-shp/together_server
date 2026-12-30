@@ -3,6 +3,21 @@ from together.notices.intelligence.routing import verified_activity_category
 
 
 class TodayActivityIntentTests(unittest.TestCase):
+    def test_ai_participation_essay_is_classified_by_actual_submission(self):
+        result = verified_activity_category('PNU AI융합교육 수기 공모전 참가자 모집',
+            'AI 교육 참여 경험 수기 작성. 접수방법 학생역량지원시스템. 제출서류 공모전 제출 양식. 1,000자~3,000자.')
+        self.assertEqual(result['category'], '[공모전] 문학/수기/에세이')
+        self.assertIsNone(verified_activity_category('AI 프로그램 개발 공모전', '접수방법 온라인, 프로그램 구현과 수기 작성.'))
+
+    def test_student_loan_plan_is_administration_even_with_scholarship_foundation(self):
+        result = verified_activity_category('[한국장학재단] 학자금 대출 기본계획 안내',
+            '대출금리 1.7%. 대출 신청 후 대출 실행. 장학금 수혜 시 상환해야 함.')
+        self.assertEqual(result['category'], '해당없음')
+
+    def test_loan_interest_support_is_not_treated_as_a_loan_plan(self):
+        self.assertIsNone(verified_activity_category('학자금 대출 이자지원 장학금 신청',
+            '대출금리와 대출 실행 내역 확인 후 이자 지원.'))
+
     def test_interview_result_is_administration_not_a_second_new_opportunity(self):
         result=verified_activity_category('동계 영어 역량강화 프로그램 1차 서류전형 결과 및 2차 면접전형 안내','면접대상: 1차 서류전형 합격자 45명. 서류전형 합격 여부는 개별 안내.')
         self.assertEqual(result['category'],'해당없음')

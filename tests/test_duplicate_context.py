@@ -238,6 +238,26 @@ class ContextTests(unittest.TestCase):
         self.assertEqual(check(title,[title]),'중복 아님')
         decision.assert_not_called()
 
+    def test_common_course_cancellation_is_reviewed_but_local_conditions_are_kept(self):
+        check, decision = self.protected_checker()
+        title = '2026학년도 겨울 계절·도약수업 2차 폐강 및 수강정정 안내'
+        body = '부산대학교 공통 2차 폐강 및 수강정정 기간 12월 4일부터 7일까지. ' * 4
+        context = {'new_notice': {'department': '수학과', 'body_excerpt': body},
+                   'recent_notices': [{'title': title, 'department': '물리학과', 'body_excerpt': body}]}
+        decision.return_value = {'relation': 'same_event', 'matched_index': 0, 'reason': '공통 일정과 대상 일치'}
+        self.assertEqual(check(title, [title], context_provider=lambda _: context), '중복')
+        decision.assert_called_once()
+        decision.reset_mock()
+        context['new_notice']['body_excerpt'] = '수학과 학생은 3학년만 이수 인정하며 별도로 신청서를 제출합니다. ' + body
+        self.assertEqual(check(title, [title], context_provider=lambda _: context), '중복 아님')
+        decision.assert_not_called()
+
+    def test_common_course_cancellation_without_body_keeps_first_notice(self):
+        check, decision = self.protected_checker()
+        title = '2026학년도 겨울 계절·도약수업 2차 폐강 및 수강정정 안내'
+        self.assertEqual(check(title, [title]), '중복 아님')
+        decision.assert_not_called()
+
     def test_common_language_course_is_reviewed_across_departments(self):
         check, decision = self.protected_checker()
         title = '2026학년도 겨울학기 대학원 학위청구 외국어시험(영어) 대체강좌 수강생 모집'

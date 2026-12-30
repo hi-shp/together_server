@@ -274,7 +274,15 @@ def verified_activity_category(title, body):
     t = re.sub(r'\s+', '', str(title))
     b = re.sub(r'\s+', '', str(body or ''))
     category, reason = None, None
-    if (re.search(r'서류전형결과|서류심사결과', t) and '면접' in t
+    if (re.search(r'수기공모전|에세이공모전', t)
+            and re.search(r'수기작성|직접작성한수기|에세이작성', b)
+            and re.search(r'제출서류|접수방법|출품요건', b)):
+        category, reason = '[공모전] 문학/수기/에세이', '실제 제출물이 참여 경험을 작성한 수기·에세이이며 기술 주제와 구분해 분류'
+    elif ('학자금대출' in t and re.search(r'기본계획|대출안내|대출신청', t)
+          and '대출실행' in b and re.search(r'대출금리|상환', b)
+          and not re.search(r'이자지원|장학생모집|장학금신청', t)):
+        category, reason = '해당없음', '대출 신청·실행·상환 절차를 안내하는 공통 학자금 대출 공지'
+    elif (re.search(r'서류전형결과|서류심사결과', t) and '면접' in t
             and re.search(r'면접대상[:：]?(?:1차)?서류전형합격자|서류전형합격여부|이미지원', b)
             and not re.search(r'추가모집|신규모집|재모집', t)):
         category, reason = '해당없음', '기존 지원자의 서류전형 결과·면접 일정이며 새 프로그램 참가 모집이 아님'
