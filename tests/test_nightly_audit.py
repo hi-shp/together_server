@@ -128,6 +128,26 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(collect(root,{'semantic_since':200,'until':300}),[])
         self.assertEqual(len(collect(root,{'semantic_since':300,'until':400})),1)
 
+    def test_published_pair_scan_parses_each_timestamp_once(self):
+        from together.operations.nightly import timestamp
+        path = self.base / '.runtime/intelligence/published-posts.json'
+        path.parent.mkdir(parents=True)
+        posts = [
+            {'article_url': url, 'board': '교육', 'notice': {
+                'title': title, 'observed_at': 100, 'source_url': url,
+                'body_text': '원래 조건과 일정',
+            }}
+            for url, title in [('a', '2026 KWP 교류 프로그램'),
+                               ('b', '2026 KWP 교류 프로그램'),
+                               ('c', '직원 채용 서류전형 합격 발표')]
+        ]
+        path.write_text(json.dumps({'posts': posts}), encoding='utf-8')
+        with patch('together.operations.nightly_semantic.timestamp', wraps=timestamp) as parse:
+            rows = collect(self.base, {'semantic_since': 0, 'until': 200})
+        self.assertEqual(parse.call_count, len(posts))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['evidence']['articles'], ['a', 'b'])
+
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
         self.base=Path(self.temp.name)

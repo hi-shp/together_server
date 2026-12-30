@@ -138,6 +138,15 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual([page.number for page in ordered], [400, 500, 12])
         self.assertEqual(ordered[-1].display_name, '새 학과')
 
+    def test_bmi_host_recovery_preserves_board_identity_and_number(self):
+        source = 'https://bmi.pusan.ac.kr/bmi/37723/subview.do'
+        row = next(r for r in records().values() if r['page_url'] == source)
+        page = AnnouncementPage(row['identity_department'], source, 'https://bmi.pusan.ac.kr', 1)
+        self.assertEqual(page.page_url, 'https://his.pusan.ac.kr/bmi/37723/subview.do')
+        self.assertEqual(page.source_url, source)
+        self.assertEqual(page.department, row['identity_department'])
+        self.assertEqual(page.number, 1)
+
     def test_same_physical_board_is_read_once_and_keeps_all_subscription_names(self):
         url = 'https://biz.pusan.ac.kr/biz/8941/subview.do'
         pages = [

@@ -92,14 +92,15 @@ def collect(base, C):
         url=receipt.get('article_url')
         if url and receipt.get('updated_at') is not None:
             updates[url]=max(updates.get(url,0),timestamp(receipt['updated_at']))
-    fresh = [p for p in active if C['semantic_since'] <= updates.get(p['article_url'],at(p)) <= C['until']]
+    prepared = [(post, at(post), normalized(post)) for post in active]
+    fresh = [row for row in prepared if C['semantic_since'] <= updates.get(row[0]['article_url'], row[1]) <= C['until']]
     seen = set()
-    for left in fresh:
+    for left, left_at, left_title in fresh:
         candidates = []
-        for right in active:
-            if left['article_url']==right['article_url'] or abs(at(left)-at(right)) > 14*86400:
+        for right, right_at, right_title in prepared:
+            if left['article_url']==right['article_url'] or abs(left_at-right_at) > 14*86400:
                 continue
-            score = SequenceMatcher(None,normalized(left),normalized(right)).ratio()
+            score = SequenceMatcher(None,left_title,right_title).ratio()
             if score >= .5:
                 candidates.append((score,right))
         for _,right in sorted(candidates,key=lambda p:p[0],reverse=True)[:3]:
