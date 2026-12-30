@@ -168,8 +168,10 @@ def decision_body(title, body, source, base_dir, metadata=None):
     body = poster_body(body, source, base_dir, metadata=metadata)
     if shared_dispatch_recruitment(title):
         return _dispatch_body(body, source, base_dir, metadata)
-    if len(body.strip()) >= 80 or not shared_language_course(title):
+    if len(body.strip()) >= 80:
         return body
+    if not shared_language_course(title):
+        return _short_plan_body(body, source, base_dir, metadata)
     record = _record(base_dir, source)
     hashes = tuple(sorted((record or {}).get('file_hashes', {}).items()))
     links = tuple((x['url'], x.get('name', '')) for x in (metadata or {}).get('attachment_links', [])
@@ -187,6 +189,32 @@ def decision_body(title, body, source, base_dir, metadata=None):
         event('중복', '이미지형 공지의 문서 본문 대조', console=False, source_url=source,
               evidence_documents=[{'name':n,'sha256':s,'characters':len(t)} for n,s,t in documents])
     return body + ''.join('\n첨부 문서 내용 (' + name + '):\n' + text for name, _, text in documents)
+
+
+def _short_plan_body(body, source, base_dir, metadata):
+    """Supply readable operating plans while explicitly retaining unread evidence."""
+    record = _record(base_dir, source)
+    all_hashes = (record or {}).get('file_hashes', {})
+    all_links = (metadata or {}).get('attachment_links', [])
+
+    def is_plan(name):
+        return _supported(name) and re.search(r'운영\s*계획', unquote(name))
+
+    hashes = tuple(sorted((name, sha) for name, sha in all_hashes.items() if is_plan(name)))
+    links = tuple((item['url'], item.get('name', '')) for item in all_links
+                  if item.get('url') and is_plan(item.get('name', ''))
+                  and not item.get('image_excluded_from_download'))
+    names = tuple(name for name, _ in hashes) if record else tuple(name for _, name in links)
+    if not names or len(names) > 2:
+        return body
+    documents = _documents(str(base_dir), source, (record or {}).get('article_url', ''),
+                           hashes, links, names)
+    if not documents:
+        return body
+    # This supplies positive evidence only. A poster/ZIP or a department addendum
+    # may still contain additional conditions, so never claim complete coverage.
+    note = '\n확인한 첨부 운영계획의 내용입니다. 다른 첨부·이미지는 이 문서 판독에 포함되지 않으며 추가 조건이 없다고 단정하지 마세요.\n'
+    return body + note + '\n'.join(name + ':\n' + text for name, _, text in documents)
 
 
 def _dispatch_body(body, source, base_dir, metadata):

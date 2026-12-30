@@ -48,6 +48,41 @@ class DocumentContextTests(unittest.TestCase):
             self.assertEqual(decision_body('다른 프로그램 모집', '', 'url', '.', {}), '')
         documents.assert_not_called()
 
+    def test_short_program_notice_reads_plan_and_identifies_unread_attachments(self):
+        meta = {'attachment_links': [
+            {'url': 'https://dhc.pusan.ac.kr/a.hwp', 'name': 'DH II 운영 계획(안).hwp'},
+            {'url': 'https://dhc.pusan.ac.kr/a.zip', 'name': '홍보 포스터.zip'},
+        ]}
+        with tempfile.TemporaryDirectory() as root, patch(
+            'together.notices.intelligence.document_context._documents',
+            return_value=(('DH II 운영 계획(안).hwp', 'a' * 64, '2027년 1월 12~15일, 학부생 및 대학원생'),),
+        ) as documents:
+            body = decision_body('DH 다가가기 II', '신청 링크', 'source', root, meta)
+        self.assertTrue(body.startswith('신청 링크'))
+        self.assertIn('2027년 1월 12~15일', body)
+        self.assertIn('추가 조건이 없다고 단정하지', body)
+        self.assertEqual(documents.call_args.args[-1], ('DH II 운영 계획(안).hwp',))
+
+    def test_short_program_candidate_uses_frozen_plan_and_keeps_local_condition(self):
+        record = {'article_url': 'https://dev-plato.pusan.ac.kr/mod/ubboard/article.php?id=1&bwid=2',
+                  'file_hashes': {'운영계획.hwp': 'a' * 64, '포스터.zip': 'b' * 64}}
+        with patch('together.notices.intelligence.document_context._record', return_value=record), patch(
+            'together.notices.intelligence.document_context._documents',
+            return_value=(('운영계획.hwp', 'a' * 64, '공통 접수는 1월 11일까지'),),
+        ) as documents:
+            body = decision_body('비교과 프로그램', '우리 학과는 1월 9일까지 제출', 'old', '.', {})
+        self.assertIn('우리 학과는 1월 9일까지 제출', body)
+        self.assertIn('공통 접수는 1월 11일까지', body)
+        self.assertEqual(documents.call_args.args[2], record['article_url'])
+        self.assertEqual(documents.call_args.args[3], (('운영계획.hwp', 'a' * 64),))
+
+    def test_unreadable_program_plan_does_not_invent_body(self):
+        meta = {'attachment_links': [{'url': 'https://dhc.pusan.ac.kr/a.hwp', 'name': '운영계획.hwp'}]}
+        with tempfile.TemporaryDirectory() as root, patch(
+            'together.notices.intelligence.document_context._documents', return_value=(),
+        ):
+            self.assertEqual(decision_body('비교과 프로그램', '접수 안내', 'source', root, meta), '접수 안내')
+
     def test_image_only_current_notice_gets_document_text_without_changing_html(self):
         meta={'attachment_links':[{'url':'https://www.pusan.ac.kr/download.do?x=1','name':'모집.hwp'},
                                   {'url':'https://www.pusan.ac.kr/a.png','name':'포스터.png','image_excluded_from_download':True}]}
