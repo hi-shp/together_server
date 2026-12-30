@@ -113,7 +113,8 @@ def get_anns_url(announcementPage, n, prefetched=None):
 
 def _school_unavailable_page(soup):
     text = soup.get_text(" ", strip=True)
-    closed = ("메뉴이(가) 존재 하지 않습니다", "사용중지된 싱글 모듈입니다", "중지된 사이트입니다.")
+    closed = ("메뉴이(가) 존재 하지 않습니다", "사용중지된 싱글 모듈입니다", "중지된 사이트입니다.",
+              "it is homepage that became stop")
     return any(message in text for message in closed) or bool(
         soup.title and soup.title.get_text(strip=True) == "알림메세지"
         and "사이트이(가) 존재 하지 않습니다" in text

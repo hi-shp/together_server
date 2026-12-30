@@ -18,6 +18,23 @@ from together.notices.intelligence.routing import category_hint
 
 
 class RestoredFlow(unittest.TestCase):
+    def test_english_school_stop_preserves_cursor_and_rechecks(self):
+        from together.crawler import announcements
+        page = types.SimpleNamespace(page_url='https://mgnb.pusan.ac.kr/mgnb/51829/subview.do', department='연구실', number=42)
+        stopped = types.SimpleNamespace(text='<title>manager mode &gt; alert message</title><p>it is homepage that became stop</p>', url=page.page_url)
+        reopened = types.SimpleNamespace(text='<table><tbody><tr><td class="_artclTdNum">42</td></tr></tbody></table>', url=page.page_url)
+        previous = Path.cwd()
+        with tempfile.TemporaryDirectory() as directory:
+            try:
+                os.chdir(directory)
+                Path('yesterday.txt').write_text('\n\n', encoding='utf-8')
+                with patch.object(announcements, '_get_board_response', side_effect=[stopped, reopened]), patch.object(announcements, 'record_board_result') as state, patch.object(announcements, 'event'):
+                    self.assertEqual(announcements.get_anns_url(page, 1), ([], 42))
+                    self.assertEqual(announcements.get_anns_url(page, 1), ([], 42))
+                self.assertEqual([call.args[0] for call in state.call_args_list], [None, True])
+            finally:
+                os.chdir(previous)
+
     def test_explicit_empty_k2_board_preserves_cursor_without_warning(self):
         from together.crawler import announcements
         page=types.SimpleNamespace(page_url='https://example.pusan.ac.kr/example/1/subview.do', department='새 게시판', number=0)
