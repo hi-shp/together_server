@@ -10,7 +10,7 @@ from together.plato.auth import http_login_session
 from together.plato.http_client import PlatoHttpClient
 from together.notices.intelligence.post_editor import validate_article_url
 from together.plato.star_cleanup import collect_old_stars
-from together.operations.nightly_http import article_subject
+from together.operations.nightly_http import article_subject,representative_publication_subject
 receipts=json.loads((O/'receipts.json').read_text());C=json.loads((O/'context.json').read_text())
 posts=json.loads((R/'.runtime/intelligence/published-posts.json').read_text())['posts']
 def identity(url):return tuple(validate_article_url(url).values())
@@ -45,8 +45,7 @@ try:
     representative=index.get(identity(rec['article_url']));removed=index.get(identity(rec['duplicate_of']))
     assert representative and removed and removed.get('duplicate_of')==rec['article_url']
     assert rec['source_url'] in representative['sources'] and rec['source_url'] in removed['sources']
-    primary=next(r for r in receipts.values() if r.get('source_url')==representative['notice']['source_url'] and identity(r.get('article_url',''))==identity(rec['article_url']) and not r.get('duplicate_of'))
-    assert primary['state']=='verified';expected_subject=primary['subject'];row['source_alias_verified']=True;row['deleted_duplicate_url']=rec['duplicate_of']
+    expected_subject=representative_publication_subject(representative,receipts);row['source_alias_verified']=True;row['deleted_duplicate_url']=rec['duplicate_of']
    content=soup.select_one('.ubboard_view')
    body=content.select_one('.text_to_html, .contents, .content') if content else None
    body=body or content

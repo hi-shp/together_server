@@ -9,9 +9,43 @@ import unittest
 from unittest.mock import patch
 
 from together.operations.nightly import KST,activity,advance,read,run,scheduled_slot,verdict
-from together.operations.nightly_http import cached_response,article_subject
+from together.operations.nightly_http import cached_response,article_subject,representative_publication_subject
 from together.operations.nightly_semantic import batches,collect,compact_notice
 from together.operations.nightly_email_clock import dates,calibrate,membership
+
+
+class PublicationTitleTests(unittest.TestCase):
+    def setUp(self):
+        self.url = 'https://dev-plato.pusan.ac.kr/mod/ubboard/article.php?id=12&bwid=34'
+        self.post = {'article_url': self.url, 'sources': ['original', 'fuller'],
+                     'notice': {'source_url': 'fuller'}}
+        self.receipt = {'article_url': self.url, 'source_url': 'original',
+                        'state': 'verified', 'subject': '⭐기존 대표 제목'}
+
+    def test_fuller_body_source_retains_original_published_title(self):
+        alias = dict(self.receipt, source_url='fuller', subject='다른 학과 제목',
+                     duplicate_of=self.url.replace('bwid=34', 'bwid=35'))
+        self.assertEqual(representative_publication_subject(self.post, {'old': self.receipt, 'alias': alias}), '기존 대표 제목')
+
+    def test_same_article_search_parameters_do_not_change_identity(self):
+        receipt = dict(self.receipt, article_url=self.url + '&keyword=검색&page=2')
+        self.assertEqual(representative_publication_subject(self.post, {'old': receipt}), '기존 대표 제목')
+
+    def test_other_article_and_unverified_or_unbound_receipts_are_rejected(self):
+        for changes in ({'article_url': self.url.replace('bwid=34', 'bwid=35')},
+                        {'state': 'unknown'}, {'source_url': 'unbound'},
+                        {'duplicate_of': self.url}, {'subject': ''}):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                representative_publication_subject(self.post, {'old': dict(self.receipt, **changes)})
+
+    def test_conflicting_original_titles_require_reconciliation(self):
+        other = dict(self.receipt, source_url='fuller', subject='서로 다른 제목')
+        with self.assertRaises(ValueError):
+            representative_publication_subject(self.post, {'old': self.receipt, 'other': other})
+
+    def test_identical_verified_titles_can_share_one_representative(self):
+        other = dict(self.receipt, source_url='fuller', subject='기존  대표 제목')
+        self.assertEqual(representative_publication_subject(self.post, {'old': self.receipt, 'other': other}), '기존 대표 제목')
 
 
 class ScheduleTests(unittest.TestCase):

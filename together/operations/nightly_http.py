@@ -11,6 +11,26 @@ def article_subject(node):
     return ' '.join(node.get_text('', strip=False).lstrip('⭐').split())
 
 
+def representative_publication_subject(representative, receipts):
+    """A fuller body can change its source while retaining the published title."""
+    from together.notices.intelligence.post_editor import validate_article_url
+
+    target = validate_article_url(representative['article_url'])
+    subjects = set()
+    for receipt in receipts.values():
+        if (receipt.get('state') != 'verified' or receipt.get('duplicate_of')
+                or receipt.get('source_url') not in representative['sources']
+                or not receipt.get('article_url')):
+            continue
+        if validate_article_url(receipt['article_url']) == target:
+            subject = ' '.join(receipt.get('subject', '').lstrip('⭐').split())
+            if subject:
+                subjects.add(subject)
+    if len(subjects) != 1:
+        raise ValueError('Representative publication title requires reconciliation')
+    return subjects.pop()
+
+
 def cached_response(directory, url, *, now=None):
     key=hashlib.sha256(url.encode()).hexdigest()
     try:
